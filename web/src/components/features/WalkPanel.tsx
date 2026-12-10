@@ -5,6 +5,8 @@ import { fmtMin } from "../../lib/util";
 import { straightWalk, WALK_ONLY_MAX_M } from "../../lib/walk";
 import { Button } from "../ui";
 import { fmtDist, type Guide, KakaoMapLink, WalkSteps } from "./WalkGuide";
+import { type Frame, framesForWalk } from "../../lib/simulate";
+import { SimulationView } from "./SimulationView";
 
 /**
  * 도보 전용 길찾기 (ADR-048): 직선거리 추정을 먼저 보여 주고, "길 안내 보기"를 누를 때만 도보 경로 1건을 부른다.
@@ -24,6 +26,8 @@ export function WalkPanel({ from, to, onRoute, onGuide, autoLoad = false }: {
   const key = `${from.lat.toFixed(5)},${from.lng.toFixed(5)}>${to.lat.toFixed(5)},${to.lng.toFixed(5)}`;
   const [state, setState] = useState<{ key: string; route: WalkRoute | null; loading: boolean; error: string | null }>({ key, route: null, loading: false, error: null });
   const cur = state.key === key ? state : { key, route: null, loading: false, error: null };
+  // 여는 순간의 프레임으로 고정 (다시 그려져도 처음으로 돌아가지 않게)
+  const [simFrames, setSimFrames] = useState<Frame[] | null>(null);
 
   // 출발·도착이 바뀌면 지도에서 예전 경로를 지운다
   useEffect(() => { onRoute(cur.route); }, [cur.route, onRoute]);
@@ -58,9 +62,11 @@ export function WalkPanel({ from, to, onRoute, onGuide, autoLoad = false }: {
   const r = cur.route;
   return (
     <div className="walk-panel" data-testid="walk-panel">
+      {simFrames && <SimulationView title={`${from.label} → ${to.label}`} frames={simFrames} onClose={() => setSimFrames(null)} />}
       {r ? (
         <>
           <p className="walk-head"><b className="num">도보 {fmtMin(r.time)}</b> · {fmtDist(r.distance)} · 길 안내 {r.steps.length}단계</p>
+          <button type="button" className="sim-open" onClick={() => setSimFrames(framesForWalk(r, from, to))} data-testid="sim-open">▶ 로드뷰로 미리 걷기</button>
           <WalkSteps route={r} onGuide={onGuide} />
           <KakaoMapLink route={r} />
         </>

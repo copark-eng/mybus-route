@@ -13,6 +13,9 @@ import { useLiveOptions } from "../hooks/useLiveOptions";
 import { useVisible } from "../hooks/useVisible";
 import { useWalkRoutes } from "../hooks/useWalkRoutes";
 import { walkLegs, withWalkTimes } from "../lib/walk";
+import { type Frame, framesForResult } from "../lib/simulate";
+import { routeColor } from "../lib/routeType";
+import { SimulationView } from "../components/features/SimulationView";
 import type { Place } from "../lib/places";
 import type { RoutePlan } from "../lib/router";
 import { favoriteToPlan } from "../lib/storage";
@@ -57,6 +60,10 @@ export function DetailScreen({ view, nav }: { view: DetailView; nav: Nav }) {
     mapBox.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, []);
   const walkGot = Object.keys(walks.routes).length > 0;
+
+  // 로드뷰로 미리 걷기 (ADR-050). 도보 경로를 받는 중이면 버튼을 잠깐 막는다(받은 뒤 안내 지점까지 넣기 위해)
+  // 여는 순간의 프레임으로 고정한다 (1초마다 다시 그려져도 시뮬레이션이 처음으로 돌아가지 않게)
+  const [simFrames, setSimFrames] = useState<Frame[] | null>(null);
 
   // 정류장 로드뷰 (ADR-049): 지도 자리에 로드뷰를 연다
   const [rvTarget, setRvTarget] = useState<{ lat: number; lng: number; label: string; n: number } | null>(null);
@@ -126,6 +133,7 @@ export function DetailScreen({ view, nav }: { view: DetailView; nav: Nav }) {
 
   return (
     <main className="screen split detail" data-testid="screen-detail">
+      {simFrames && <SimulationView title={heading} frames={simFrames} onClose={() => setSimFrames(null)} />}
       <div className="split-top">
         {header}
         {result ? (
@@ -143,6 +151,9 @@ export function DetailScreen({ view, nav }: { view: DetailView; nav: Nav }) {
                 요금 {result.fare.won === null ? "별도 (공항·시외버스)" : `약 ${fmtWon(result.fare.won)}`} · 성인 교통카드, 환승 할인 반영
               </p>
               {result.note && <p className="small muted">{result.note}</p>}
+              <button type="button" className="sim-open" onClick={() => from && to && setSimFrames(framesForResult(result, from, to, walks.routes, routeColor))} disabled={walks.loading} data-testid="sim-open">
+                ▶ 로드뷰로 미리 걷기
+              </button>
               {walkList.length > 0 && (
                 <p className="small muted" data-testid="detail-walk-status">
                   {walks.loading ? "도보 길 확인 중…"
