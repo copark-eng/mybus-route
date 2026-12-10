@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DetailView, Nav } from "../App";
 import { BusMap } from "../components/features/BusMap";
 import { RefreshStatus } from "../components/features/RefreshStatus";
@@ -11,6 +11,8 @@ import { useDb, useStore } from "../context";
 import { remaining, useCountdown } from "../hooks/useCountdown";
 import { useLiveOptions } from "../hooks/useLiveOptions";
 import { useVisible } from "../hooks/useVisible";
+import { useWalkRoutes } from "../hooks/useWalkRoutes";
+import { walkLegs, withWalkTimes } from "../lib/walk";
 import type { Place } from "../lib/places";
 import type { RoutePlan } from "../lib/router";
 import { favoriteToPlan } from "../lib/storage";
@@ -37,8 +39,24 @@ export function DetailScreen({ view, nav }: { view: DetailView; nav: Nav }) {
   const from: Place | undefined = view.kind === "favorite" ? fav?.from : view.from;
   const to: Place | undefined = view.kind === "favorite" ? fav?.to : view.to;
   const plan: RoutePlan | null = view.kind === "favorite" ? favPlan : view.plan;
-  const plans = useMemo(() => (plan ? [plan] : []), [plan]);
+  // 걷는 구간은 실제 도보 경로로 (ADR-047): 상세 화면을 열 때만 부르고, 받은 시간으로 다시 계산한다
+  const walkList = useMemo(() => (plan && from && to ? walkLegs(db, plan, from, to) : []), [db, plan, from, to]);
+  const walks = useWalkRoutes(walkList);
+  const timedPlan = useMemo(
+    () => (plan ? withWalkTimes(plan, { start: walks.routes.start?.time, transfer: walks.routes.transfer?.time, end: walks.routes.end?.time }) : null),
+    [plan, walks.routes],
+  );
+  const plans = useMemo(() => (timedPlan ? [timedPlan] : []), [timedPlan]);
   const live = useLiveOptions(plans, visible);
+
+  // 단계 안내 줄을 누르면 지도를 그 지점으로
+  const [guideFocus, setGuideFocus] = useState<{ lat: number; lng: number; label: string; n: number } | null>(null);
+  const mapBox = useRef<HTMLDivElement>(null);
+  const onGuide = useCallback((g: { lat: number; lng: number; guidance: string }) => {
+    setGuideFocus((old) => ({ lat: g.lat, lng: g.lng, label: g.guidance, n: (old?.n ?? 0) + 1 }));
+    mapBox.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
+  const walkGot = Object.keys(walks.routes).length > 0;
 
   // 첫 평가 전에는 검색 결과에서 넘겨받은 값을 보여 준다
   const result = live.results[0] ?? (!live.done && view.kind === "result" ? view.initial : undefined) ?? null;
@@ -118,10 +136,18 @@ export function DetailScreen({ view, nav }: { view: DetailView; nav: Nav }) {
                 요금 {result.fare.won === null ? "별도 (공항·시외버스)" : `약 ${fmtWon(result.fare.won)}`} · 성인 교통카드, 환승 할인 반영
               </p>
               {result.note && <p className="small muted">{result.note}</p>}
+              {walkList.length > 0 && (
+                <p className="small muted" data-testid="detail-walk-status">
+                  {walks.loading ? "도보 길 확인 중…"
+                    : walks.limited ? "오늘 길 안내 사용량이 다 찼습니다 · 도보 시간은 직선거리로 계산"
+                      : walks.failed && !walkGot ? "도보 길을 찾지 못해 직선거리로 계산"
+                        : "도보 시간: 실제 길 기준"}
+                </p>
+              )}
             </section>
             <RouteWeather from={from} to={to} />
             <TimeBar result={result} now={now} size="lg" showLabels />
-            <StepList result={result} now={now} from={from} to={to} />
+            <StepList result={result} now={now} from={from} to={to} walks={walks.routes} onGuide={onGuide} />
           </>
         ) : (
           <div className="msg" data-testid="detail-message">
@@ -130,8 +156,8 @@ export function DetailScreen({ view, nav }: { view: DetailView; nav: Nav }) {
           </div>
         )}
       </div>
-      <div className="split-map">
-        <BusMap from={from} to={to} path={result} dimOthers className="map-detail" />
+      <div className="split-map" ref={mapBox}>
+        <BusMap from={from} to={to} path={result} walkPaths={walks.routes} focusStop={guideFocus} dimOthers className="map-detail" />
       </div>
       <div className="split-body">
         <RefreshStatus lastUpdated={live.lastUpdated} loading={live.loading} now={now} error={live.error} onRefresh={live.refresh} paused={live.paused} />

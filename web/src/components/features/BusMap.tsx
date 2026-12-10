@@ -6,6 +6,8 @@ import { config } from "../../lib/config";
 import { distanceM, type Route } from "../../lib/data";
 import { type BusMark, initMap, type MapView, type PathSeg, type RoleStop } from "../../lib/map";
 import { getMyLocation } from "../../hooks/useMyLocation";
+import type { WalkRoute } from "../../lib/api";
+import type { WalkKey } from "../../lib/walk";
 import { routeSegment, straightSegment, wholeRoute } from "../../lib/shapes";
 import { type Place, directionHint } from "../../lib/places";
 import type { OptionResult } from "../../lib/router";
@@ -25,7 +27,7 @@ export function BusMap(props: ComponentProps<typeof BusMapInner>) {
 /** 이 거리(m) 미만이면 도보 선을 그리지 않는다 (같은 자리) */
 const WALK_MIN_M = 15;
 
-function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers = false, className = "" }: {
+function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers = false, walkPaths, className = "" }: {
   from: Place | null;
   to: Place | null;
   path?: OptionResult | null;
@@ -36,6 +38,8 @@ function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers
   /** 이 정류장으로 이동·확대하고 강조 (노선 화면에서 정류장을 누름, ADR-036). n 이 바뀔 때마다 다시 이동 */
   focusStop?: { lat: number; lng: number; label: string; n: number } | null;
   onPick?(p: Place, role: "from" | "to"): void;
+  /** 실제 도보 경로 (상세 화면, ADR-047). 없는 구간은 직선 점선 */
+  walkPaths?: Partial<Record<WalkKey, WalkRoute>>;
   /** 경로(또는 노선)와 관계없는 정류장을 흐리게 (상세·노선 화면, ADR-046) */
   dimOthers?: boolean;
   className?: string;
@@ -100,17 +104,19 @@ function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers
     const legs = path.legs.map((l, n) => ({ route: l.route, from: path.plan.legs[n].fromIndex, to: path.plan.legs[n].toIndex, a: l.from, b: l.to }));
     const color = (n: number) => routeColor(legs[n].route.type);
     // 걷는 구간 (ADR-046): 출발지 → 첫 승차, 환승, 마지막 하차 → 도착지. 지금은 직선 (도보 경로는 다음 단계)
-    const walk = (p: { lat: number; lng: number } | null, q: { y: number; x: number } | { lat: number; lng: number } | null): PathSeg[] => {
+    const walk = (p: { lat: number; lng: number } | null, q: { y: number; x: number } | { lat: number; lng: number } | null, key: WalkKey): PathSeg[] => {
       if (!p || !q) return [];
+      const real = walkPaths?.[key];
+      if (real && real.points.length > 1) return [{ kind: "walk", color: "", coords: real.points }];
       const qq = "y" in q ? { lat: q.y, lng: q.x } : q;
       return distanceM(p.lat, p.lng, qq.lat, qq.lng) < WALK_MIN_M ? [] : [{ kind: "walk", color: "", coords: [[p.lat, p.lng], [qq.lat, qq.lng]] }];
     };
     const first = legs[0];
     const last = legs[legs.length - 1];
     const walks: PathSeg[] = [
-      ...walk(fromRef.current, first.a),
-      ...(legs.length > 1 ? walk({ lat: legs[0].b.y, lng: legs[0].b.x }, legs[1].a) : []),
-      ...walk({ lat: last.b.y, lng: last.b.x }, toRef.current),
+      ...walk(fromRef.current, first.a, "start"),
+      ...(legs.length > 1 ? walk({ lat: legs[0].b.y, lng: legs[0].b.x }, legs[1].a, "transfer") : []),
+      ...walk({ lat: last.b.y, lng: last.b.x }, toRef.current, "end"),
     ];
     const busSegs = (coordsList: [number, number][][]): PathSeg[] => coordsList.map((coords, n) => ({ kind: "bus", color: color(n), coords }));
     draw([...busSegs(legs.map((l) => straightSegment(db, l.route, l.from, l.to))), ...walks]);
@@ -139,7 +145,7 @@ function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers
     stops(role);
     if (dimOthers) view.setFocusStations(new Set(legs.flatMap((l) => l.route.stops.slice(l.from, l.to + 1))));
     return () => { alive = false; };
-  }, [view, path, db, line, dimOthers]);
+  }, [view, path, db, line, dimOthers, walkPaths]);
 
   // 노선 전체 (노선 정보 화면)
   useEffect(() => {

@@ -52,6 +52,36 @@ export class ApiError extends Error {
   }
 }
 export const isDailyLimitError = (e: unknown) => e instanceof ApiError && e.code === "DAILY_LIMIT";
+/** 도보 길 안내 하루 사용량이 다 참 (ADR-047) */
+export const isWalkLimitError = (e: unknown) => e instanceof ApiError && e.code === "WALK_LIMIT";
+
+/** 도보 경로 (/api/walk, ADR-047). 좌표는 [위도, 경도] */
+export interface WalkRoute {
+  distance: number;
+  time: number;
+  points: [number, number][];
+  steps: { guidance: string; distance: number; time: number; lat: number; lng: number }[];
+  landingUrl: string | null;
+}
+
+const walkMemo = new Map<string, Promise<WalkRoute>>();
+/**
+ * 두 지점 사이 도보 경로. 같은 구간은 이 기기에서 다시 부르지 않는다(실패는 기억하지 않음).
+ * mine 이면 서버에 캐시하지 않게 nocache=1 을 붙인다(내 위치 최소 보관).
+ */
+export function fetchWalk(a: { lat: number; lng: number }, b: { lat: number; lng: number }, mine = false): Promise<WalkRoute> {
+  const f = (v: number) => v.toFixed(5);
+  const key = `${f(a.lng)},${f(a.lat)}-${f(b.lng)},${f(b.lat)}`;
+  let p = walkMemo.get(key);
+  if (!p) {
+    const params: Record<string, string> = { sx: f(a.lng), sy: f(a.lat), ex: f(b.lng), ey: f(b.lat) };
+    if (mine) params.nocache = "1";
+    p = getJson<WalkRoute>("/walk", params);
+    walkMemo.set(key, p);
+    p.catch(() => walkMemo.delete(key));
+  }
+  return p;
+}
 
 /** 도착정보 묶음. fetchedAt 은 응답을 받은 시각(ms)으로, 남은 시간 계산의 기준이 된다. */
 export interface StationArrivals {

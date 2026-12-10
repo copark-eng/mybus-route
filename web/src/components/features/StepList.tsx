@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { remaining } from "../../hooks/useCountdown";
 import type { Place } from "../../lib/places";
+import type { WalkRoute } from "../../lib/api";
 import type { OptionResult } from "../../lib/router";
+import type { WalkKey } from "../../lib/walk";
 import { routeColorVar } from "../../lib/routeType";
 import { fmtClock, fmtMin, fmtWait } from "../../lib/util";
 import { Badge } from "../ui";
@@ -10,7 +12,39 @@ import { RouteBadge } from "./RouteBadge";
 interface Row { key: string; at: number | null; kind: "place" | "walk" | "board" | "ride" | "wait"; color?: string; body: ReactNode }
 
 /** 상세 화면 단계 목록: 각 행 왼쪽에 시각(HH:MM) */
-export function StepList({ result: r, now, from, to }: { result: OptionResult; now: number; from: Place; to: Place }) {
+type Guide = WalkRoute["steps"][number];
+
+/** 걷는 구간 단계별 안내 (ADR-047): 접어 두고 펼친다. 줄을 누르면 지도가 그 지점으로 */
+function WalkGuide({ route, onGuide }: { route?: WalkRoute; onGuide?(g: Guide): void }) {
+  if (!route || route.steps.length === 0) return null;
+  return (
+    <details className="walk-guide" data-testid="walk-guide">
+      <summary>
+        도보 {fmtMin(route.time)} · {route.distance >= 1000 ? `${(route.distance / 1000).toFixed(1)}km` : `${route.distance}m`} · 길 안내 {route.steps.length}단계
+      </summary>
+      <ol>
+        {route.steps.map((g, i) => (
+          <li key={i}>
+            <button type="button" className="walk-step" onClick={() => onGuide?.(g)}>
+              <span className="walk-step-no num">{i + 1}</span>
+              <span>{g.guidance}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+export function StepList({ result: r, now, from, to, walks, onGuide }: {
+  result: OptionResult;
+  now: number;
+  from: Place;
+  to: Place;
+  /** 실제 도보 경로 (상세 화면, ADR-047) */
+  walks?: Partial<Record<WalkKey, WalkRoute>>;
+  onGuide?(g: Guide): void;
+}) {
   const at = (sec: number | null) => (sec === null ? null : r.evaluatedAt + sec * 1000);
   const left = (sec: number | null) => remaining(sec, r.evaluatedAt, now);
   const rows: Row[] = [];
@@ -18,7 +52,7 @@ export function StepList({ result: r, now, from, to }: { result: OptionResult; n
 
   rows.push({ key: "start", at: r.evaluatedAt, kind: "place", body: <><b>{from.label}</b><span className="muted small">출발</span></> });
   if (r.plan.walkStartSec > 0) {
-    rows.push({ key: "walk0", at: null, kind: "walk", body: <span className="muted">도보 {fmtMin(r.plan.walkStartSec)} → {firstLeg.from.name}</span> });
+    rows.push({ key: "walk0", at: null, kind: "walk", body: <><span className="muted">도보 {fmtMin(r.plan.walkStartSec)} → {firstLeg.from.name}</span><WalkGuide route={walks?.start} onGuide={onGuide} /></> });
   }
 
   r.legs.forEach((l, n) => {
@@ -36,6 +70,7 @@ export function StepList({ result: r, now, from, to }: { result: OptionResult; n
               환승{l.from.id !== prev.to.id ? ` · 도보 ${fmtMin(r.plan.walkTransferSec)} → ${l.from.name}` : ""}
               {l.waitSec !== null ? ` · 대기 ${fmtMin(l.waitSec)}` : ""}
             </span>
+            <WalkGuide route={walks?.transfer} onGuide={onGuide} />
           </>
         ),
       });
@@ -82,7 +117,7 @@ export function StepList({ result: r, now, from, to }: { result: OptionResult; n
   const last = r.legs[r.legs.length - 1];
   rows.push({ key: "alight", at: at(last.alightSec), kind: "place", body: <b>{last.to.name} 하차</b> });
   if (r.plan.walkEndSec > 0) {
-    rows.push({ key: "walk1", at: null, kind: "walk", body: <span className="muted">도보 {fmtMin(r.plan.walkEndSec)}</span> });
+    rows.push({ key: "walk1", at: null, kind: "walk", body: <><span className="muted">도보 {fmtMin(r.plan.walkEndSec)}</span><WalkGuide route={walks?.end} onGuide={onGuide} /></> });
   }
   rows.push({ key: "end", at: at(r.arriveSec), kind: "place", body: <><b>{to.label}</b><span className="muted small">도착</span></> });
 

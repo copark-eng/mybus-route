@@ -6,12 +6,14 @@
  *   GET /api/geocode?query=성남시 분당구 ...      카카오 로컬 주소 검색 (ADR-013, ADR-044)
  *   GET /api/reverse-geocode?lng=127.1&lat=37.3  카카오 로컬 좌표→주소 → {address}
  *   GET /api/weather?lat=37.38&lng=127.12        기상청 단기예보 요약 (10분 캐시, 실패 60초, ADR-024)
- *   GET /api/bus-locations?routeId=241222005     노선의 운행 중 버스 위치 (15초 캐시, ADR-028)
+ *   GET /api/bus-locations?routeId=241222005     노선의 운행 중 버스 위치 (20초 캐시, ADR-028)
+ *   GET /api/walk?sx=&sy=&ex=&ey=[&nocache=1]     카카오 도보 경로 (하루 캐시, 하루 약 900건 제한, ADR-047)
  *
  * 성공 응답은 데이터 그대로, 오류는 {error, detail?} (02_api_spec.md). 캐시는 http.ts 참고.
  */
 import { weather } from "./weather";
 import { busLocations } from "./busLocations";
+import { walk } from "./walk";
 import { cacheGet, cachePut, json } from "./http";
 
 export interface Env {
@@ -64,6 +66,8 @@ async function route(url: URL, env: Env, ctx: ExecutionContext): Promise<Respons
         return await weather(url, env.BUS_API_KEY, ctx);
       case "/api/bus-locations":
         return await busLocations(url, env.BUS_API_KEY, ctx);
+      case "/api/walk":
+        return await walk(url, env.KAKAO_REST_KEY, ctx);
       default:
         return json({ error: "not found" }, 404);
     }

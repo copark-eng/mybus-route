@@ -420,3 +420,16 @@ button.card:hover { background: var(--surface-2); }
 .sort-note { margin: 0 0 var(--sp-2); }
 /* 본문 안 링크처럼 보이는 버튼 (데이터 출처, ADR-043) */
 .text-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* 걷는 구간 단계별 안내 (ADR-047) */
+.walk-guide { margin-top: 4px; font: var(--fs-small); }
+.walk-guide summary { cursor: pointer; color: var(--accent); font-weight: 600; min-height: 32px; display: flex; align-items: center; list-style: none; }
+.walk-guide summary::-webkit-details-marker { display: none; }
+.walk-guide summary::after { content: "▾"; margin-left: 4px; }
+.walk-guide[open] summary::after { content: "▴"; }
+.walk-guide ol { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.walk-step {
+  display: flex; gap: 8px; align-items: baseline; width: 100%; min-height: 36px; padding: 6px 8px;
+  border: 0; border-radius: 8px; background: var(--surface); color: var(--text-1); font: var(--fs-small); text-align: left; cursor: pointer;
+}
+.walk-step:hover { background: var(--surface-2); }
+.walk-step-no { color: var(--text-3); min-width: 1.2em; }
