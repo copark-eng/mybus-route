@@ -131,7 +131,7 @@ export function DetailScreen({ view, nav }: { view: DetailView; nav: Nav }) {
         )}
       </div>
       <div className="split-map">
-        <BusMap from={from} to={to} path={result} className="map-detail" />
+        <BusMap from={from} to={to} path={result} dimOthers className="map-detail" />
       </div>
       <div className="split-body">
         <RefreshStatus lastUpdated={live.lastUpdated} loading={live.loading} now={now} error={live.error} onRefresh={live.refresh} paused={live.paused} />

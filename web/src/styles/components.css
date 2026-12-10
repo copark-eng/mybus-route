@@ -247,6 +247,7 @@ button.card:hover { background: var(--surface-2); }
 .detail .split-map { margin-top: var(--sp-2); }
 @media (min-width: 768px) {
   .map, .map-detail { height: 100%; min-height: 0; }
+  .split-map > .map-box { height: 100%; }
   .detail .split-map { margin-top: 0; }
 }
 

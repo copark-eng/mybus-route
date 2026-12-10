@@ -8,13 +8,39 @@
   width: 14px; height: 14px; border-radius: 50%;
   background: #fff; border: 3px solid var(--accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
+.stop-dot.is-dim { width: 8px; height: 8px; border-width: 2px; opacity: .45; box-shadow: none; }
+
+/* 출발·도착 물방울 핀 (ADR-046): 아래 꼭지가 그 지점을 가리킨다 */
 .pin {
-  width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff;
-  color: #fff; font: 700 12px/1 var(--font);
-  display: grid; place-items: center; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  position: relative; display: grid; place-items: center; min-width: 40px; height: 26px; padding: 0 8px; box-sizing: border-box;
+  border: 2px solid #fff; border-radius: 13px; color: #fff; font: 700 12px/1 var(--font); white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+}
+.pin::after {
+  content: ""; position: absolute; left: 50%; bottom: -9px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg);
+  background: inherit; border-right: 2px solid #fff; border-bottom: 2px solid #fff; border-bottom-right-radius: 2px;
 }
 .pin-from { background: #0f766e; }
 .pin-to { background: #c2410c; }
+
+/* 경로 위 정류장: 승차(노선 색 + 번호), 환승(두 노선 색 반반 + 번호), 하차(흰 바탕 + 노선 색 테두리) */
+.role-stop {
+  position: relative; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4);
+}
+.role-alight { background: #fff; border: 4px solid; width: 16px; height: 16px; }
+.role-stop b {
+  position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%); white-space: nowrap;
+  padding: 1px 6px; border-radius: 6px; color: #fff; font: 700 11px/1.4 var(--font); border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3);
+}
+
+/* 방향 화살표 (노선 선 위) */
+.path-arrow {
+  width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #fff; box-sizing: border-box; pointer-events: none;
+  background: no-repeat center/10px url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Cpath d=%27M2 7 5 3 8 7%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E");
+}
+
+/* 내 위치 점 */
+.me-dot { width: 16px; height: 16px; border-radius: 50%; background: #1570ef; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(21,112,239,.2), 0 1px 3px rgba(0,0,0,.35); }
 .picker {
   background: var(--bg); color: var(--text-1); font: var(--fs-small);
   border-radius: var(--r-md); padding: var(--sp-3);
@@ -42,10 +68,34 @@
 
 /* 노선 정보 화면 지도 + 버스 표시 (ADR-028, ADR-029) */
 .map-route { height: 260px; border-radius: var(--r-md); overflow: hidden; margin: var(--sp-3, 12px) 0; }
-.bus-marker {
-  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 15px;
-  background: #fff; border: 2px solid var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.3);
+/* 운행 중 버스: 노선 색 번호 배지 + 진행 방향 꼭지 + 저상 표시 (ADR-046) */
+.bus-badge {
+  position: relative; display: grid; place-items: center; min-width: 30px; height: 22px; padding: 0 6px;
+  border-radius: 11px; background: var(--bus); color: #fff; border: 2px solid #fff; font: 700 11px/1 var(--font); white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0,0,0,.35);
 }
+.bus-badge.is-low::before {
+  content: "저"; position: absolute; top: -8px; right: -8px; width: 15px; height: 15px; border-radius: 50%;
+  display: grid; place-items: center; background: #fff; color: var(--bus); font: 800 9px/1 var(--font); box-shadow: 0 0 0 1.5px var(--bus);
+}
+.bus-head { position: absolute; inset: -9px; pointer-events: none; }
+.bus-head::before {
+  content: ""; position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid var(--bus);
+}
+
+/* 지도 버튼 (ADR-046) */
+.map-box { position: relative; }
+.map-box:has(> .map-route) { margin: var(--sp-3, 12px) 0; }
+.map-box > .map-route { margin: 0; }
+.map-ctrls { position: absolute; right: 10px; bottom: 26px; z-index: 5; display: grid; gap: 8px; justify-items: end; }
+.map-ctrl {
+  width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--bg); color: var(--text-1); font-size: 18px; line-height: 1; box-shadow: 0 1px 5px rgba(0,0,0,.25);
+}
+.map-ctrl:disabled { opacity: .6; }
+.map-ctrl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.map-ctrl-msg { padding: 4px 8px; border-radius: 6px; background: var(--text-1); color: var(--bg); font: var(--fs-caption); white-space: nowrap; }
 
 /* 노선 화면에서 누른 정류장 (ADR-036) */
 .stop-focus {

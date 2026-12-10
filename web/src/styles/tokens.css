@@ -20,9 +20,10 @@
   --to: #c2410c;
 
   /* 노선 종류 색 (lib/routeType.ts) */
-  --route-airport: #6941c6;
-  --route-express: #d92d20;
-  --route-direct: #e04f16;
+  /* 노선 색: 경기도 버스 관례(일반 초록, 좌석 파랑, 직행좌석·광역 빨강, 마을 노랑, 공항 하늘) (ADR-046) */
+  --route-airport: #0086c9;
+  --route-express: #b42318;
+  --route-direct: #d92d20;
   --route-seat: #1570ef;
   --route-village: #ca8504;
   --route-normal: #079455;
@@ -78,9 +79,9 @@
     --on-color: #0f1115;
     --to: #fb923c;
 
-    --route-airport: #9e77ed;
-    --route-express: #f97066;
-    --route-direct: #f38744;
+    --route-airport: #36bffa;
+    --route-express: #fda29b;
+    --route-direct: #f97066;
     --route-seat: #53b1fd;
     --route-village: #fac515;
     --route-normal: #47cd89;

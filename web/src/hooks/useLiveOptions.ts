@@ -43,9 +43,10 @@ export function useLiveOptions(
   // 새 plans → 결과 초기화 (렌더 중 상태 맞추기)
   if (state.plans !== plans) setState({ plans, results: [], done: false, error: null, at: 0 });
 
+  // 새 plans 는 처음부터 전체 평가. 예전 plans 의 늦은 응답은 setState 의 plans 비교와 reqId(새 실행이 이김)로 버린다.
+  // (정리 함수에서 reqId 를 올리면 개발 모드 이중 마운트 때 첫 평가가 버려지고 다시 실행되지 않았다)
   useEffect(() => {
     full.current = true;
-    return () => { reqId.current++; };
   }, [plans]);
 
   const task = useCallback(async () => {

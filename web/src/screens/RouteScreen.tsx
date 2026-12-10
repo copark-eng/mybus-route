@@ -12,6 +12,8 @@ import { type BusLocation, fetchBusLocations } from "../lib/api";
 import { pointAlong, progressOf, segmentLength, type Track, updateTracks } from "../lib/busProgress";
 import type { Route } from "../lib/data";
 import { loadShape, type Shape } from "../lib/shapes";
+import { bearing } from "../lib/geo";
+import { routeColor } from "../lib/routeType";
 
 /** 버스 위치 갱신 주기 (ADR-031) */
 const REFRESH_MS = 30_000;
@@ -71,9 +73,15 @@ export function RouteScreen({ view, nav }: { view: RouteView; nav: Nav }) {
 
   const busMarkers = useMemo(() => {
     if (!route) return [];
+    const color = routeColor(route.type);
     return views.flatMap((v) => {
       const p = pointAlong(db, route, shape, v.index, v.progress);
-      return p ? [{ lat: p[0], lng: p[1], label: `${route.name}번 ${v.bus.plateNo ?? ""}` }] : [];
+      if (!p) return [];
+      // 진행 방향: 지금 위치 → 조금 앞 (정류장에 서 있으면 다음 정류장 쪽) (ADR-046)
+      const ahead = v.index < route.stops.length - 1 ? pointAlong(db, route, shape, v.index, Math.min(0.99, v.progress + 0.15)) : null;
+      const deg = ahead && (ahead[0] !== p[0] || ahead[1] !== p[1]) ? bearing(p, ahead) : undefined;
+      const low = v.bus.lowPlate === 1;
+      return [{ lat: p[0], lng: p[1], label: `${route.name}번 ${v.bus.plateNo ?? ""}${low ? " (저상)" : ""}`, name: route.name, color, deg, low }];
     });
   }, [db, route, shape, views]);
   // 1초마다 다시 그려져도 같은 객체를 넘기도록 메모 (지도가 제자리로 돌아가지 않게)
@@ -114,7 +122,7 @@ export function RouteScreen({ view, nav }: { view: RouteView; nav: Nav }) {
       <RefreshStatus lastUpdated={refresh.lastRun} loading={refresh.running} now={now} error={error} onRefresh={() => void refresh.runNow()} intervalMs={REFRESH_MS} paused={refresh.paused} />
       {error && <p className="msg small" data-testid="route-error">버스 위치를 불러오지 못했습니다: {error}</p>}
       <div ref={mapBox}>
-        <BusMap from={markPlace} to={null} line={route} buses={busMarkers} focusStop={focusStop} className="map-route" />
+        <BusMap from={markPlace} to={null} line={route} buses={busMarkers} focusStop={focusStop} dimOthers className="map-route" />
       </div>
       <p className="muted small route-note">
         버스 위치는 30초마다 갱신하고, 정류장 사이에서는 도로 거리와 평균 속도로 대략 어디쯤인지 보여 줍니다.
