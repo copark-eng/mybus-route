@@ -13,7 +13,17 @@ import { RouteBadge } from "./RouteBadge";
 interface Row { key: string; at: number | null; kind: "place" | "walk" | "board" | "ride" | "wait"; color?: string; body: ReactNode }
 
 /** 상세 화면 단계 목록: 각 행 왼쪽에 시각(HH:MM) */
-export function StepList({ result: r, now, from, to, walks, onGuide }: {
+/** 정류장 옆 "로드뷰" 버튼 (ADR-049) */
+function RvBtn({ station, label, onRoadview }: { station: { y: number; x: number; name: string }; label: string; onRoadview?(t: { lat: number; lng: number; label: string }): void }) {
+  if (!onRoadview) return null;
+  return (
+    <button type="button" className="rv-btn" onClick={() => onRoadview({ lat: station.y, lng: station.x, label })} aria-label={`${station.name} 로드뷰`} data-testid="rv-btn">
+      로드뷰
+    </button>
+  );
+}
+
+export function StepList({ result: r, now, from, to, walks, onGuide, onRoadview }: {
   result: OptionResult;
   now: number;
   from: Place;
@@ -21,6 +31,8 @@ export function StepList({ result: r, now, from, to, walks, onGuide }: {
   /** 실제 도보 경로 (상세 화면, ADR-047) */
   walks?: Partial<Record<WalkKey, WalkRoute>>;
   onGuide?(g: Guide): void;
+  /** 승차·환승·하차 정류장 로드뷰 (ADR-049) */
+  onRoadview?(t: { lat: number; lng: number; label: string }): void;
 }) {
   const at = (sec: number | null) => (sec === null ? null : r.evaluatedAt + sec * 1000);
   const left = (sec: number | null) => remaining(sec, r.evaluatedAt, now);
@@ -42,7 +54,7 @@ export function StepList({ result: r, now, from, to, walks, onGuide }: {
         kind: "place",
         body: (
           <>
-            <b>{prev.to.name} 하차</b>
+            <b>{prev.to.name} 하차</b> <RvBtn station={prev.to} label={`${prev.to.name} (하차)`} onRoadview={onRoadview} />
             <span className="muted small">
               환승{l.from.id !== prev.to.id ? ` · 도보 ${fmtMin(r.plan.walkTransferSec)} → ${l.from.name}` : ""}
               {l.waitSec !== null ? ` · 대기 ${fmtMin(l.waitSec)}` : ""}
@@ -62,6 +74,7 @@ export function StepList({ result: r, now, from, to, walks, onGuide }: {
         <>
           <span className="step-line">
             <b>{l.from.name}</b> <span className="muted small">{l.from.no}</span>
+            <RvBtn station={l.from} label={`${l.from.name} (${n === 0 ? "승차" : "환승 승차"})`} onRoadview={onRoadview} />
           </span>
           <span className="step-line">
             <RouteBadge name={l.route.name} type={l.route.type} routeId={l.route.id} stationId={l.from.id} />
@@ -92,7 +105,7 @@ export function StepList({ result: r, now, from, to, walks, onGuide }: {
   });
 
   const last = r.legs[r.legs.length - 1];
-  rows.push({ key: "alight", at: at(last.alightSec), kind: "place", body: <b>{last.to.name} 하차</b> });
+  rows.push({ key: "alight", at: at(last.alightSec), kind: "place", body: <><b>{last.to.name} 하차</b> <RvBtn station={last.to} label={`${last.to.name} (하차)`} onRoadview={onRoadview} /></> });
   if (r.plan.walkEndSec > 0) {
     rows.push({ key: "walk1", at: null, kind: "walk", body: <><span className="muted">도보 {fmtMin(r.plan.walkEndSec)}</span><WalkGuide route={walks?.end} onGuide={onGuide} /></> });
   }

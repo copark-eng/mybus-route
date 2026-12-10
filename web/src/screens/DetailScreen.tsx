@@ -58,6 +58,13 @@ export function DetailScreen({ view, nav }: { view: DetailView; nav: Nav }) {
   }, []);
   const walkGot = Object.keys(walks.routes).length > 0;
 
+  // 정류장 로드뷰 (ADR-049): 지도 자리에 로드뷰를 연다
+  const [rvTarget, setRvTarget] = useState<{ lat: number; lng: number; label: string; n: number } | null>(null);
+  const onRoadview = useCallback((t: { lat: number; lng: number; label: string }) => {
+    setRvTarget((old) => ({ ...t, n: (old?.n ?? 0) + 1 }));
+    mapBox.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
+
   // 첫 평가 전에는 검색 결과에서 넘겨받은 값을 보여 준다
   const result = live.results[0] ?? (!live.done && view.kind === "result" ? view.initial : undefined) ?? null;
 
@@ -147,7 +154,7 @@ export function DetailScreen({ view, nav }: { view: DetailView; nav: Nav }) {
             </section>
             <RouteWeather from={from} to={to} />
             <TimeBar result={result} now={now} size="lg" showLabels />
-            <StepList result={result} now={now} from={from} to={to} walks={walks.routes} onGuide={onGuide} />
+            <StepList result={result} now={now} from={from} to={to} walks={walks.routes} onGuide={onGuide} onRoadview={onRoadview} />
           </>
         ) : (
           <div className="msg" data-testid="detail-message">
@@ -157,7 +164,7 @@ export function DetailScreen({ view, nav }: { view: DetailView; nav: Nav }) {
         )}
       </div>
       <div className="split-map" ref={mapBox}>
-        <BusMap from={from} to={to} path={result} walkPaths={walks.routes} focusStop={guideFocus} dimOthers className="map-detail" />
+        <BusMap from={from} to={to} path={result} walkPaths={walks.routes} focusStop={guideFocus} roadview={rvTarget} dimOthers className="map-detail" />
       </div>
       <div className="split-body">
         <RefreshStatus lastUpdated={live.lastUpdated} loading={live.loading} now={now} error={live.error} onRefresh={live.refresh} paused={live.paused} />

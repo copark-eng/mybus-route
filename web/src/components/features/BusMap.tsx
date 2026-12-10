@@ -8,6 +8,7 @@ import { type BusMark, initMap, type MapView, type PathSeg, type RoleStop } from
 import { getMyLocation } from "../../hooks/useMyLocation";
 import type { WalkRoute } from "../../lib/api";
 import type { WalkKey } from "../../lib/walk";
+import { RoadviewPanel, type RvTarget } from "./RoadviewPanel";
 import { routeSegment, straightSegment, wholeRoute } from "../../lib/shapes";
 import { type Place, directionHint } from "../../lib/places";
 import type { OptionResult } from "../../lib/router";
@@ -27,7 +28,7 @@ export function BusMap(props: ComponentProps<typeof BusMapInner>) {
 /** 이 거리(m) 미만이면 도보 선을 그리지 않는다 (같은 자리) */
 const WALK_MIN_M = 15;
 
-function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers = false, walkPaths, walkLine, className = "" }: {
+function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers = false, walkPaths, walkLine, roadview, className = "" }: {
   from: Place | null;
   to: Place | null;
   path?: OptionResult | null;
@@ -38,6 +39,8 @@ function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers
   /** 이 정류장으로 이동·확대하고 강조 (노선 화면에서 정류장을 누름, ADR-036). n 이 바뀔 때마다 다시 이동 */
   focusStop?: { lat: number; lng: number; label: string; n: number } | null;
   onPick?(p: Place, role: "from" | "to"): void;
+  /** 이 지점을 로드뷰로 연다 (상세 화면 정류장의 로드뷰 버튼, ADR-049). n 이 바뀔 때마다 다시 연다 */
+  roadview?: (RvTarget & { n: number }) | null;
   /** 도보 전용 길찾기 선 (검색 화면 도보 모드, ADR-048). path 가 없을 때만 그린다 */
   walkLine?: [number, number][] | null;
   /** 실제 도보 경로 (상세 화면, ADR-047). 없는 구간은 직선 점선 */
@@ -65,6 +68,7 @@ function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers
       canPick ? (p, role) => pickRef.current?.(p, role) : null,
       reverseGeocode,
       ctrl.signal,
+      (lat, lng, label) => setRv({ lat, lng, label }),
     ).then(
       (m) => {
         if (ctrl.signal.aborted) return; // 취소됐으면 initMap 이 지도를 만들지 않았다
@@ -185,6 +189,12 @@ function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers
     try { view.showStop(focusRef.current); } catch (e) { console.warn("정류장 표시 실패", e); }
   }, [view, focusStop?.n]);
 
+  // 로드뷰 (ADR-049): 팝업·지도 버튼·화면에서 넘어온 지점을 지도 자리에 덮어 보여 준다
+  const [rv, setRv] = useState<RvTarget | null>(null);
+  const rvRef = useRef(roadview);
+  rvRef.current = roadview;
+  useEffect(() => { if (rvRef.current) setRv({ lat: rvRef.current.lat, lng: rvRef.current.lng, label: rvRef.current.label }); }, [roadview?.n]);
+
   // 지도 버튼 (ADR-046): 내 위치로(누를 때 한 번만), 경로 전체 보기
   const [locating, setLocating] = useState(false);
   const [locFail, setLocFail] = useState(false);
@@ -210,7 +220,8 @@ function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers
   return (
     <div className="map-box">
       <div ref={el} className={`map ${className}`} data-testid="map" />
-      {view && (
+      {rv && <RoadviewPanel target={rv} onClose={() => setRv(null)} />}
+      {view && !rv && (
         <div className="map-ctrls">
           <button type="button" className="map-ctrl" onClick={toMe} disabled={locating} aria-label="내 위치로" title={locFail ? "위치를 가져오지 못했습니다" : "내 위치로"} data-testid="map-me">
             <span aria-hidden>{locating ? "…" : "◎"}</span>
@@ -220,6 +231,9 @@ function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers
               <span aria-hidden>⤢</span>
             </button>
           )}
+          <button type="button" className="map-ctrl map-ctrl-rv" onClick={() => { const c = view.getCenter(); setRv({ ...c, label: "지도 가운데" }); }} aria-label="지도 가운데 로드뷰" title="지도 가운데 로드뷰" data-testid="map-rv">
+            <span aria-hidden>👁</span>
+          </button>
           {locFail && <span className="map-ctrl-msg" role="status">위치를 가져오지 못했습니다</span>}
         </div>
       )}

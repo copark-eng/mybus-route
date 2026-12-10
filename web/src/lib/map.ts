@@ -61,6 +61,8 @@ export interface MapView {
   /** 그려진 경로·출발·도착이 다 보이게 ("경로 전체 보기") */
   fitAll(): void;
   focus(lat: number, lng: number): void;
+  /** 지금 지도 가운데 (지도 버튼 "로드뷰", ADR-049) */
+  getCenter(): { lat: number; lng: number };
   /** 내 위치 점 (누를 때 한 번 받은 좌표) */
   showMe(pos: { lat: number; lng: number } | null): void;
   /** 정류장 하나로 이동·확대하고 강조 표시 (노선 화면에서 정류장을 눌렀을 때, ADR-036). null 이면 강조를 지운다 */
@@ -95,6 +97,8 @@ export async function initMap(
   onPick: PickHandler | null,
   reverse: (lng: number, lat: number) => Promise<string | null>,
   signal?: AbortSignal,
+  /** 고르기 팝업의 "로드뷰" 버튼 (ADR-049) */
+  onRoadview?: (lat: number, lng: number, label: string) => void,
 ): Promise<MapView | null> {
   if (!config.kakaoMapKey) {
     el.textContent = "VITE_KAKAO_MAP_KEY 가 설정되지 않아 지도를 표시하지 않습니다.";
@@ -173,7 +177,8 @@ export async function initMap(
     box.className = "picker";
     box.innerHTML = `<button type="button" class="picker-close" data-close aria-label="닫기">✕</button>
       <strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}
-      <div class="picker-btns"><button type="button" data-role="from">출발</button><button type="button" data-role="to">도착</button></div>`;
+      <div class="picker-btns"><button type="button" data-role="from">출발</button><button type="button" data-role="to">도착</button></div>
+      ${onRoadview ? `<button type="button" class="picker-rv" data-rv>로드뷰로 보기</button>` : ""}`;
     wrap.appendChild(box);
     // 팝업 안을 눌러도 지도 클릭(다른 곳 고르기)으로 넘어가지 않게
     for (const t of ["mousedown", "touchstart", "click"]) wrap.addEventListener(t, (e) => e.stopPropagation());
@@ -181,6 +186,7 @@ export async function initMap(
       const t = (e.target as HTMLElement).closest<HTMLElement>("button");
       if (!t) return;
       if (t.dataset.close !== undefined) { closePicker(); return; }
+      if (t.dataset.rv !== undefined) { closePicker(); onRoadview?.(lat, lng, title); return; }
       const role = t.dataset.role as "from" | "to" | undefined;
       if (role) { closePicker(); onPick?.(place, role); }
     });
@@ -330,6 +336,10 @@ export async function initMap(
       const pts: [number, number][] = [...endpointPts];
       for (const s of pathSegs) pts.push(...s.coords);
       fitBounds(pts, 56); // 마커·배지가 가장자리에서 잘리지 않게 여유
+    },
+    getCenter() {
+      const c = map.getCenter();
+      return { lat: c.getLat(), lng: c.getLng() };
     },
     focus(lat, lng) {
       map.panTo(ll(lat, lng));

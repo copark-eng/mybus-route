@@ -440,3 +440,6 @@ button.card:hover { background: var(--surface-2); }
 .walk-card { display: flex; align-items: center; gap: var(--sp-2); width: 100%; margin-bottom: var(--sp-3); text-align: left; cursor: pointer; }
 .walk-card > span:first-child { font-size: 20px; }
 .walk-card-go { margin-left: auto; color: var(--accent); font: var(--fs-small); font-weight: 700; white-space: nowrap; }
+/* 상세 화면 정류장 옆 로드뷰 버튼 (ADR-049) */
+.rv-btn { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; margin-left: 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); color: var(--text-2); font: var(--fs-caption); cursor: pointer; vertical-align: middle; }
+.rv-btn:hover { background: var(--surface); }

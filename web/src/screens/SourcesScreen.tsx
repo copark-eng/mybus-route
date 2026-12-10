@@ -41,6 +41,7 @@ export function SourcesScreen({ nav }: { nav: Nav }) {
           <li>카카오맵 API (Kakao Developers): 지도</li>
           <li>카카오 로컬 API: 주소 검색, 지도에서 누른 곳의 주소 확인</li>
           <li>카카오맵 도보 경로 API: 걷는 구간의 실제 길과 단계별 안내</li>
+          <li>카카오맵 로드뷰: 정류장·지점 주변 거리 사진</li>
         </ul>
 
         <h2>요금</h2>
