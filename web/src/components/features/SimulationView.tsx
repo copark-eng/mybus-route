@@ -94,6 +94,8 @@ export function SimulationView({ frames, title, onClose }: { frames: Frame[]; ti
       if (e.key === "Escape") onClose();
       if (e.key === "ArrowRight") setI((x) => Math.min(last, x + 1));
       if (e.key === "ArrowLeft") setI((x) => Math.max(0, x - 1));
+      if (e.key === "Home") setI(0);
+      if (e.key === "End") setI(last);
     };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -118,11 +120,14 @@ export function SimulationView({ frames, title, onClose }: { frames: Frame[]; ti
           <span className="sim-step num">{i + 1}/{frames.length}</span> {frame.text}
         </p>
         <div className="sim-btns">
+          {/* 출발지·도착지만 빨리 보고 싶을 때 (ADR-051) */}
+          <button type="button" className="sim-edge" onClick={() => { setAuto(false); setI(0); }} disabled={i === 0} aria-label="처음(출발)으로" title="처음(출발)으로" data-testid="sim-first">|‹</button>
           <button type="button" onClick={() => { setAuto(false); setI((x) => Math.max(0, x - 1)); }} disabled={i === 0} data-testid="sim-prev">‹ 이전</button>
           <button type="button" className="sim-play" onClick={() => { if (i >= last) setI(0); setAuto((a) => !a); }} aria-pressed={auto} data-testid="sim-auto">
             {auto ? "❚❚ 멈춤" : "▶ 자동"}
           </button>
           <button type="button" onClick={() => { setAuto(false); setI((x) => Math.min(last, x + 1)); }} disabled={i === last} data-testid="sim-next">다음 ›</button>
+          <button type="button" className="sim-edge" onClick={() => { setAuto(false); setI(last); }} disabled={i === last} aria-label="도착으로" title="도착으로" data-testid="sim-last">›|</button>
         </div>
       </div>
     </div>

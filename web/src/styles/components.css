@@ -443,3 +443,12 @@ button.card:hover { background: var(--surface-2); }
 /* 상세 화면 정류장 옆 로드뷰 버튼 (ADR-049) */
 .rv-btn { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; margin-left: 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); color: var(--text-2); font: var(--fs-caption); cursor: pointer; vertical-align: middle; }
 .rv-btn:hover { background: var(--surface); }
+/* 검색 결과 카드에서 바로 미리 걷기 (ADR-051). 카드(버튼) 안에 버튼을 넣을 수 없어 옆에 겹쳐 둔다 */
+.option-item { position: relative; }
+.option-item.has-sim .option-sub { padding-right: 104px; }
+.option-sim {
+  position: absolute; right: 12px; bottom: 12px; min-height: 32px; padding: 0 10px;
+  border: 1px solid var(--accent); border-radius: 16px; background: var(--bg); color: var(--accent);
+  font: var(--fs-caption); font-weight: 700; cursor: pointer;
+}
+.option-sim:disabled { opacity: .7; cursor: progress; }

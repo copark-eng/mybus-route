@@ -13,12 +13,15 @@ import { useArrivalsRefresh } from "../hooks/useArrivalsRefresh";
 import { useCountdown } from "../hooks/useCountdown";
 import { useLiveOptions } from "../hooks/useLiveOptions";
 import { useVisible } from "../hooks/useVisible";
-import { fetchArrivals, type StationArrivals, type WalkRoute } from "../lib/api";
+import { fetchArrivals, fetchWalk, type StationArrivals, type WalkRoute } from "../lib/api";
 import type { Station } from "../lib/data";
 import { type Place, samePlace } from "../lib/places";
 import { compareBy, type SortMode } from "../lib/fare";
 import { findPlans, type OptionResult } from "../lib/router";
-import { straightWalk, WALK_CARD_MAX_M } from "../lib/walk";
+import { straightWalk, WALK_CARD_MAX_M, walkLegs, type WalkKey } from "../lib/walk";
+import { type Frame, framesForResult } from "../lib/simulate";
+import { routeColor } from "../lib/routeType";
+import { SimulationView } from "../components/features/SimulationView";
 import { fmtMin } from "../lib/util";
 import { WalkPanel } from "../components/features/WalkPanel";
 import { isMine, myLocationPlace } from "../lib/places";
@@ -108,6 +111,23 @@ export function SearchScreen({ init, nav, active }: { init: SearchView; nav: Nav
   const onGuide = useCallback((g: { lat: number; lng: number; guidance: string }) => {
     setGuideFocus((old) => ({ lat: g.lat, lng: g.lng, label: g.guidance, n: (old?.n ?? 0) + 1 }));
   }, []);
+  // 검색 결과에서 바로 로드뷰로 미리 걷기 (ADR-051): 누를 때만 그 경로의 걷는 구간 도보 길을 받고 연다
+  const [sim, setSim] = useState<{ frames: Frame[]; title: string } | null>(null);
+  const [simLoadingKey, setSimLoadingKey] = useState<string | null>(null);
+  const planKey = (r: OptionResult) => r.plan.legs.map((l) => `${l.route.id}:${l.fromIndex}-${l.toIndex}`).join("|");
+  const openSim = useCallback(async (r: OptionResult) => {
+    if (!from || !to) return;
+    const key = planKey(r);
+    setSimLoadingKey(key);
+    const legs = walkLegs(db, r.plan, from, to);
+    // 실패·한도 초과 구간은 빼고 연다 (안내 지점 없이 출발·승차·하차·도착만)
+    const res = await Promise.allSettled(legs.map((l) => fetchWalk(l.from, l.to, l.mine)));
+    const routes: Partial<Record<WalkKey, WalkRoute>> = {};
+    res.forEach((x, n) => { if (x.status === "fulfilled") routes[legs[n].key] = x.value; });
+    setSimLoadingKey((k) => (k === key ? null : k));
+    setSim({ frames: framesForResult(r, from, to, routes, routeColor), title: `${r.legs.map((l) => l.route.name).join(" → ")} 미리 걷기` });
+  }, [db, from, to]);
+
   const near = from && to && mode !== "walk" ? straightWalk(from, to) : null;
   const showWalkCard = !!near && near.distM <= WALK_CARD_MAX_M;
 
@@ -173,6 +193,7 @@ export function SearchScreen({ init, nav, active }: { init: SearchView; nav: Nav
 
   return (
     <main className="screen split search" hidden={!active} data-testid="screen-search">
+      {sim && active && <SimulationView title={sim.title} frames={sim.frames} onClose={() => setSim(null)} />}
       <div className="split-top">
         <header className="topbar">
           <IconButton label="뒤로" icon="←" onClick={nav.back} data-testid="back" />
@@ -267,6 +288,8 @@ export function SearchScreen({ init, nav, active }: { init: SearchView; nav: Nav
             {shown.map((r, i) => (
               <RouteOptionCard
                 key={r.plan.legs.map((l) => `${l.route.id}:${l.fromIndex}-${l.toIndex}`).join("|")}
+                onSimulate={() => void openSim(r)}
+                simLoading={simLoadingKey === planKey(r)}
                 result={r}
                 now={now}
                 favorite={store.isFavorite(r.plan)}

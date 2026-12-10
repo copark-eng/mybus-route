@@ -132,7 +132,8 @@
 .sim-text { margin: 0; min-height: 2.6em; font: var(--fs-body); font-weight: 600; color: var(--text-1); }
 .sim-text.sim-board, .sim-text.sim-alight { color: var(--c, var(--text-1)); }
 .sim-step { margin-right: 6px; color: var(--text-3); font: var(--fs-small); font-weight: 400; }
-.sim-btns { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px; }
+.sim-btns { display: grid; grid-template-columns: 44px 1fr 1.3fr 1fr 44px; gap: 6px; }
+.sim-btns .sim-edge { padding: 0; font-size: 15px; letter-spacing: -1px; }
 .sim-btns button { min-height: 44px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg); color: var(--text-1); font: var(--fs-small); font-weight: 700; cursor: pointer; }
 .sim-btns button:disabled { opacity: .4; cursor: default; }
 .sim-btns .sim-play { background: var(--accent); border-color: var(--accent); color: var(--on-color, #fff); }

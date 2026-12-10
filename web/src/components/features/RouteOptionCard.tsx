@@ -8,19 +8,22 @@ import { RouteBadge } from "./RouteBadge";
 import { TimeBar } from "./TimeBar";
 
 /** 검색 결과 카드: 도착 시각 + 노선 + 시간 막대 + 첫 승차 안내 */
-export function RouteOptionCard({ result: r, now, onOpen, onHover, favorite }: {
+export function RouteOptionCard({ result: r, now, onOpen, onHover, favorite, onSimulate, simLoading = false }: {
   result: OptionResult;
   now: number;
   onOpen(): void;
   onHover?(on: boolean): void;
   favorite?: boolean;
+  /** 검색 결과에서 바로 로드뷰로 미리 걷기 (ADR-051) */
+  onSimulate?(): void;
+  simLoading?: boolean;
 }) {
   const arrive = remaining(r.arriveSec, r.evaluatedAt, now);
   const first = r.legs[0];
   const board = remaining(first.boardSec, r.evaluatedAt, now);
   const walk = r.plan.walkStartSec + r.plan.walkTransferSec + r.plan.walkEndSec;
   return (
-    <li>
+    <li className={onSimulate ? "option-item has-sim" : "option-item"}>
       <button
         type="button"
         className="card option-card"
@@ -60,6 +63,11 @@ export function RouteOptionCard({ result: r, now, onOpen, onHover, favorite }: {
         </span>
         {r.note && <span className="option-note small">{r.note}</span>}
       </button>
+      {onSimulate && (
+        <button type="button" className="option-sim" onClick={onSimulate} disabled={simLoading} aria-label="이 경로를 로드뷰로 미리 걷기" data-testid="option-sim">
+          {simLoading ? "준비 중…" : "▶ 미리 걷기"}
+        </button>
+      )}
     </li>
   );
 }
