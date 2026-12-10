@@ -151,7 +151,7 @@ export function DetailScreen({ view, nav }: { view: DetailView; nav: Nav }) {
                 요금 {result.fare.won === null ? "별도 (공항·시외버스)" : `약 ${fmtWon(result.fare.won)}`} · 성인 교통카드, 환승 할인 반영
               </p>
               {result.note && <p className="small muted">{result.note}</p>}
-              <button type="button" className="sim-open" onClick={() => from && to && setSimFrames(framesForResult(result, from, to, walks.routes, routeColor))} disabled={walks.loading} data-testid="sim-open">
+              <button type="button" className="sim-open" onClick={() => from && to && setSimFrames(framesForResult(result, from, to, walks.routes, routeColor, db))} disabled={walks.loading} data-testid="sim-open">
                 ▶ 로드뷰로 미리 걷기
               </button>
               {walkList.length > 0 && (

@@ -125,7 +125,7 @@ export function SearchScreen({ init, nav, active }: { init: SearchView; nav: Nav
     const routes: Partial<Record<WalkKey, WalkRoute>> = {};
     res.forEach((x, n) => { if (x.status === "fulfilled") routes[legs[n].key] = x.value; });
     setSimLoadingKey((k) => (k === key ? null : k));
-    setSim({ frames: framesForResult(r, from, to, routes, routeColor), title: `${r.legs.map((l) => l.route.name).join(" → ")} 미리 걷기` });
+    setSim({ frames: framesForResult(r, from, to, routes, routeColor, db), title: `${r.legs.map((l) => l.route.name).join(" → ")} 미리 걷기` });
   }, [db, from, to]);
 
   const near = from && to && mode !== "walk" ? straightWalk(from, to) : null;

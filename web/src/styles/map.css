@@ -130,7 +130,7 @@
 .sim-map { flex: 4 1 0; min-height: 0; border-top: 2px solid #fff; }
 .sim-bar { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); display: grid; gap: 8px; }
 .sim-text { margin: 0; min-height: 2.6em; font: var(--fs-body); font-weight: 600; color: var(--text-1); }
-.sim-text.sim-board, .sim-text.sim-alight { color: var(--c, var(--text-1)); }
+.sim-text.sim-board, .sim-text.sim-ride, .sim-text.sim-alight { color: var(--c, var(--text-1)); }
 .sim-step { margin-right: 6px; color: var(--text-3); font: var(--fs-small); font-weight: 400; }
 .sim-btns { display: grid; grid-template-columns: 44px 1fr 1.3fr 1fr 44px; gap: 6px; }
 .sim-btns .sim-edge { padding: 0; font-size: 15px; letter-spacing: -1px; }

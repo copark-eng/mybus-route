@@ -14,7 +14,8 @@ export function SimulationView({ frames, title, onClose }: { frames: Frame[]; ti
   const mapEl = useRef<HTMLDivElement>(null);
   const kit = useRef<{ rv: any; client: any; map: any; me: any } | null>(null);
   const [i, setI] = useState(0);
-  const [auto, setAuto] = useState(false);
+  // 열면 바로 자동 재생 (ADR-052). 이전·다음·건너뛰기를 누르면 멈춘다
+  const [auto, setAuto] = useState(true);
   const [rvState, setRvState] = useState<"loading" | "ok" | "none">("loading");
   const frame = frames[i];
   const last = frames.length - 1;
@@ -29,7 +30,7 @@ export function SimulationView({ frames, title, onClose }: { frames: Frame[]; ti
     const lines: any[] = [];
     for (let k = 0; k < frames.length - 1; k++) {
       const a = frames[k], b = frames[k + 1];
-      const bus = a.kind === "board" && b.kind === "alight";
+      const bus = (a.kind === "board" || a.kind === "ride") && (b.kind === "ride" || b.kind === "alight");
       lines.push(new K.Polyline({
         map, path: [ll(a), ll(b)], strokeWeight: bus ? 5 : 4, strokeColor: bus ? a.color ?? "#079455" : "#667085",
         strokeOpacity: 1, strokeStyle: bus ? "solid" : "shortdot",
