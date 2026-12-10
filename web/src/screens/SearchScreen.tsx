@@ -13,11 +13,14 @@ import { useArrivalsRefresh } from "../hooks/useArrivalsRefresh";
 import { useCountdown } from "../hooks/useCountdown";
 import { useLiveOptions } from "../hooks/useLiveOptions";
 import { useVisible } from "../hooks/useVisible";
-import { fetchArrivals, type StationArrivals } from "../lib/api";
+import { fetchArrivals, type StationArrivals, type WalkRoute } from "../lib/api";
 import type { Station } from "../lib/data";
 import { type Place, samePlace } from "../lib/places";
 import { compareBy, type SortMode } from "../lib/fare";
 import { findPlans, type OptionResult } from "../lib/router";
+import { straightWalk, WALK_CARD_MAX_M } from "../lib/walk";
+import { fmtMin } from "../lib/util";
+import { WalkPanel } from "../components/features/WalkPanel";
 import { isMine, myLocationPlace } from "../lib/places";
 import {
   deviceKind, getMyLocation, LOCATION_ERROR_TEXT, type LocationError, locationPermission, PERMISSION_STEPS,
@@ -60,7 +63,7 @@ export function SearchScreen({ init, nav, active }: { init: SearchView; nav: Nav
 
   // 출발·도착이 모두 정해지면 바로 후보를 찾는다 (정적 계산 — 1초 틱과 무관)
   const plans = useMemo(
-    () => (from && to ? findPlans(db, from, to, mode === "transfer") : []),
+    () => (from && to && mode !== "walk" ? findPlans(db, from, to, mode === "transfer") : []),
     [db, from, to, mode],
   );
   const { savePair } = store;
@@ -94,7 +97,19 @@ export function SearchScreen({ init, nav, active }: { init: SearchView; nav: Nav
   }, [boardStation]);
   useEffect(() => { if (!boardStation) setBoard(null); }, [boardStation]);
   // 경로 결과와 같은 주기로 (ADR-040). 같은 정류장이면 메모리 캐시로 한 번만 부른다
-  const boardRefresh = useArrivalsRefresh(boardTask, live && !!boardStation, SEARCH_REFRESH_MS);
+  const boardRefresh = useArrivalsRefresh(boardTask, live && !!boardStation && mode !== "walk", SEARCH_REFRESH_MS);
+
+  // ---- 도보 (ADR-048) ----
+  const [walkRoute, setWalkRoute] = useState<WalkRoute | null>(null);
+  /** "걸어서" 카드로 도보 모드에 들어오면 바로 길 안내를 부른다 */
+  const [walkAuto, setWalkAuto] = useState(false);
+  useEffect(() => { if (mode !== "walk") { setWalkAuto(false); setWalkRoute(null); } }, [mode]);
+  const [guideFocus, setGuideFocus] = useState<{ lat: number; lng: number; label: string; n: number } | null>(null);
+  const onGuide = useCallback((g: { lat: number; lng: number; guidance: string }) => {
+    setGuideFocus((old) => ({ lat: g.lat, lng: g.lng, label: g.guidance, n: (old?.n ?? 0) + 1 }));
+  }, []);
+  const near = from && to && mode !== "walk" ? straightWalk(from, to) : null;
+  const showWalkCard = !!near && near.distM <= WALK_CARD_MAX_M;
 
   const refreshAll = () => { opts.refresh(); void boardRefresh.runNow(); };
 
@@ -147,6 +162,7 @@ export function SearchScreen({ init, nav, active }: { init: SearchView; nav: Nav
 
   let message: string | null = null;
   if (!from || !to) message = "출발지와 도착지를 골라 주세요";
+  else if (mode === "walk") message = null;
   else if (plans.length === 0) message = mode === "direct"
     ? "직행 버스가 없습니다. ‘환승 포함’으로 찾아보세요."
     : "1회 환승으로 갈 수 있는 경로를 찾지 못했습니다.";
@@ -204,10 +220,20 @@ export function SearchScreen({ init, nav, active }: { init: SearchView; nav: Nav
       </div>
 
       <div className="split-map">
-        <BusMap from={from} to={to} path={pathResult} onPick={onPickMap} className="map-search" />
+        <BusMap from={from} to={to} path={mode === "walk" ? null : pathResult} walkLine={mode === "walk" ? walkRoute?.points ?? null : null} focusStop={guideFocus} onPick={onPickMap} className="map-search" />
       </div>
 
       <div className="split-body sheet">
+        {mode === "walk" && from && to && (
+          <WalkPanel from={from} to={to} onRoute={setWalkRoute} onGuide={onGuide} autoLoad={walkAuto} />
+        )}
+        {showWalkCard && (
+          <button type="button" className="card walk-card" onClick={() => { setWalkAuto(true); setMode("walk"); }} data-testid="walk-card">
+            <span aria-hidden="true">🚶</span>
+            <span><b>걸어서 약 {fmtMin(near!.sec)}</b> <span className="muted small">· 직선 기준 · 요금 없음</span></span>
+            <span className="walk-card-go">길 안내 ›</span>
+          </button>
+        )}
         {plans.length > 0 && (
           <RefreshStatus lastUpdated={opts.lastUpdated} loading={opts.loading} now={now} error={opts.error} onRefresh={refreshAll} paused={opts.paused} intervalMs={SEARCH_REFRESH_MS} />
         )}
@@ -250,7 +276,7 @@ export function SearchScreen({ init, nav, active }: { init: SearchView; nav: Nav
             ))}
           </ul>
         )}
-        {board && boardStation && board.station.id === boardStation.id && (
+        {mode !== "walk" && board && boardStation && board.station.id === boardStation.id && (
           <ArrivalBoard station={board.station} arrivals={board.arrivals} now={now} />
         )}
       </div>

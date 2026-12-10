@@ -4,6 +4,7 @@ import type { Place } from "../../lib/places";
 import type { WalkRoute } from "../../lib/api";
 import type { OptionResult } from "../../lib/router";
 import type { WalkKey } from "../../lib/walk";
+import { type Guide, WalkGuide } from "./WalkGuide";
 import { routeColorVar } from "../../lib/routeType";
 import { fmtClock, fmtMin, fmtWait } from "../../lib/util";
 import { Badge } from "../ui";
@@ -12,30 +13,6 @@ import { RouteBadge } from "./RouteBadge";
 interface Row { key: string; at: number | null; kind: "place" | "walk" | "board" | "ride" | "wait"; color?: string; body: ReactNode }
 
 /** 상세 화면 단계 목록: 각 행 왼쪽에 시각(HH:MM) */
-type Guide = WalkRoute["steps"][number];
-
-/** 걷는 구간 단계별 안내 (ADR-047): 접어 두고 펼친다. 줄을 누르면 지도가 그 지점으로 */
-function WalkGuide({ route, onGuide }: { route?: WalkRoute; onGuide?(g: Guide): void }) {
-  if (!route || route.steps.length === 0) return null;
-  return (
-    <details className="walk-guide" data-testid="walk-guide">
-      <summary>
-        도보 {fmtMin(route.time)} · {route.distance >= 1000 ? `${(route.distance / 1000).toFixed(1)}km` : `${route.distance}m`} · 길 안내 {route.steps.length}단계
-      </summary>
-      <ol>
-        {route.steps.map((g, i) => (
-          <li key={i}>
-            <button type="button" className="walk-step" onClick={() => onGuide?.(g)}>
-              <span className="walk-step-no num">{i + 1}</span>
-              <span>{g.guidance}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </details>
-  );
-}
-
 export function StepList({ result: r, now, from, to, walks, onGuide }: {
   result: OptionResult;
   now: number;

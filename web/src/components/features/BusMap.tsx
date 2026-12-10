@@ -27,7 +27,7 @@ export function BusMap(props: ComponentProps<typeof BusMapInner>) {
 /** 이 거리(m) 미만이면 도보 선을 그리지 않는다 (같은 자리) */
 const WALK_MIN_M = 15;
 
-function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers = false, walkPaths, className = "" }: {
+function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers = false, walkPaths, walkLine, className = "" }: {
   from: Place | null;
   to: Place | null;
   path?: OptionResult | null;
@@ -38,6 +38,8 @@ function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers
   /** 이 정류장으로 이동·확대하고 강조 (노선 화면에서 정류장을 누름, ADR-036). n 이 바뀔 때마다 다시 이동 */
   focusStop?: { lat: number; lng: number; label: string; n: number } | null;
   onPick?(p: Place, role: "from" | "to"): void;
+  /** 도보 전용 길찾기 선 (검색 화면 도보 모드, ADR-048). path 가 없을 때만 그린다 */
+  walkLine?: [number, number][] | null;
   /** 실제 도보 경로 (상세 화면, ADR-047). 없는 구간은 직선 점선 */
   walkPaths?: Partial<Record<WalkKey, WalkRoute>>;
   /** 경로(또는 노선)와 관계없는 정류장을 흐리게 (상세·노선 화면, ADR-046) */
@@ -96,11 +98,20 @@ function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers
   useEffect(() => {
     if (!view || line) return;
     let alive = true;
-    const draw = (segs: { coords: [number, number][]; color: string }[]) => {
+    const draw = (segs: PathSeg[]) => {
       try { if (alive) view.showPath(segs); } catch (e) { console.warn("경로 표시 실패", e); }
     };
     const stops = (list: RoleStop[]) => { try { if (alive) view.showRoleStops(list); } catch (e) { console.warn("정류장 표시 실패", e); } };
-    if (!path) { draw([]); stops([]); if (dimOthers) view.setFocusStations(null); return; }
+    if (!path) {
+      stops([]);
+      if (dimOthers) view.setFocusStations(null);
+      if (walkLine && walkLine.length > 1) {
+        draw([{ kind: "walk", color: "", coords: walkLine }]);
+        const k = `walk:${walkLine[0].join(",")}>${walkLine[walkLine.length - 1].join(",")}`;
+        if (fittedKey.current !== k) { fittedKey.current = k; try { view.fitAll(); } catch { /* 무시 */ } }
+      } else draw([]);
+      return;
+    }
     const legs = path.legs.map((l, n) => ({ route: l.route, from: path.plan.legs[n].fromIndex, to: path.plan.legs[n].toIndex, a: l.from, b: l.to }));
     const color = (n: number) => routeColor(legs[n].route.type);
     // 걷는 구간 (ADR-046): 출발지 → 첫 승차, 환승, 마지막 하차 → 도착지. 지금은 직선 (도보 경로는 다음 단계)
@@ -145,7 +156,7 @@ function BusMapInner({ from, to, path, line, buses, focusStop, onPick, dimOthers
     stops(role);
     if (dimOthers) view.setFocusStations(new Set(legs.flatMap((l) => l.route.stops.slice(l.from, l.to + 1))));
     return () => { alive = false; };
-  }, [view, path, db, line, dimOthers, walkPaths]);
+  }, [view, path, db, line, dimOthers, walkPaths, walkLine]);
 
   // 노선 전체 (노선 정보 화면)
   useEffect(() => {

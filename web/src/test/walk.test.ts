@@ -39,3 +39,14 @@ describe("withWalkTimes", () => {
     expect(withWalkTimes(plan, {})).toBe(plan);
   });
 });
+
+describe("straightWalk (ADR-048)", () => {
+  it("직선거리와 걷는 시간(우회 1.3배, 1.2m/s, 최소 1분)", async () => {
+    const { straightWalk, WALK_CARD_MAX_M, WALK_ONLY_MAX_M } = await import("../lib/walk");
+    const r = straightWalk({ lat: 37.4, lng: 127.1 }, { lat: 37.409, lng: 127.1 });
+    expect(r.distM).toBeCloseTo(1000, -1);
+    expect(r.sec).toBeCloseTo((1000 * 1.3) / 1.2, -1);
+    expect(straightWalk({ lat: 37.4, lng: 127.1 }, { lat: 37.4001, lng: 127.1 }).sec).toBe(0); // 15m 미만은 같은 자리
+    expect([WALK_CARD_MAX_M, WALK_ONLY_MAX_M]).toEqual([1500, 10000]);
+  });
+});

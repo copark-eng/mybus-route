@@ -2,7 +2,7 @@
  * 버스 경로 안의 걷는 구간 (ADR-047): 출발지 → 첫 승차, 환승(다른 정류장), 마지막 하차 → 도착지.
  * 상세 화면에서만 실제 도보 경로를 받아 시간을 고치고 지도·단계 안내에 쓴다.
  */
-import { distanceM, type BusDb } from "./data";
+import { distanceM, walkSeconds, type BusDb } from "./data";
 import type { Place } from "./places";
 import type { RoutePlan } from "./router";
 
@@ -44,4 +44,15 @@ export function withWalkTimes(plan: RoutePlan, times: Partial<Record<WalkKey, nu
     walkTransferSec: times.transfer ?? plan.walkTransferSec,
     walkEndSec: times.end ?? plan.walkEndSec,
   };
+}
+
+/** 도보 전용 길찾기 거리 상한(직선) (ADR-048) */
+export const WALK_ONLY_MAX_M = 10_000;
+/** 버스 결과에 "걸어서" 후보를 넣는 거리(직선) (ADR-048) */
+export const WALK_CARD_MAX_M = 1_500;
+
+/** 출발지 → 도착지 직선거리와 걷는 시간 추정 */
+export function straightWalk(from: LatLngPt, to: LatLngPt): { distM: number; sec: number } {
+  const distM = distanceM(from.lat, from.lng, to.lat, to.lng);
+  return { distM, sec: walkSeconds(distM) };
 }

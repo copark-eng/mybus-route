@@ -3,14 +3,15 @@ import type { Place } from "../../lib/places";
 import { IconButton, Segmented } from "../ui";
 import { PlaceInput, type PlaceInputHandle } from "./PlaceInput";
 
-export type SearchMode = "transfer" | "direct";
+export type SearchMode = "transfer" | "direct" | "walk";
 
 const MODES = [
   { value: "transfer" as const, label: "환승 포함" },
   { value: "direct" as const, label: "직행만" },
+  { value: "walk" as const, label: "도보" }, // ADR-048
 ];
 
-/** 출발·도착 입력 + ⇅ 바꾸기 + 환승 포함/직행만 */
+/** 출발·도착 입력 + ⇅ 바꾸기 + 환승 포함/직행만/도보 */
 export function SearchForm({ from, to, mode, onFrom, onTo, onSwap, onMode, fromRef, toRef }: {
   from: Place | null;
   to: Place | null;

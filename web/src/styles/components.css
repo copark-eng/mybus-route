@@ -426,10 +426,17 @@ button.card:hover { background: var(--surface-2); }
 .walk-guide summary::-webkit-details-marker { display: none; }
 .walk-guide summary::after { content: "▾"; margin-left: 4px; }
 .walk-guide[open] summary::after { content: "▴"; }
-.walk-guide ol { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.walk-steps { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.kakao-link { display: inline-flex; align-items: center; min-height: 36px; margin-top: 6px; padding: 0 12px; border-radius: 18px; background: #fee500; color: #191919; font: var(--fs-small); font-weight: 700; text-decoration: none; }
 .walk-step {
   display: flex; gap: 8px; align-items: baseline; width: 100%; min-height: 36px; padding: 6px 8px;
   border: 0; border-radius: 8px; background: var(--surface); color: var(--text-1); font: var(--fs-small); text-align: left; cursor: pointer;
 }
 .walk-step:hover { background: var(--surface-2); }
 .walk-step-no { color: var(--text-3); min-width: 1.2em; }
+/* 도보 전용·"걸어서" 후보 (ADR-048) */
+.walk-panel { display: grid; gap: var(--sp-2); padding: var(--sp-3) 0; }
+.walk-head { margin: 0; font: var(--fs-body); }
+.walk-card { display: flex; align-items: center; gap: var(--sp-2); width: 100%; margin-bottom: var(--sp-3); text-align: left; cursor: pointer; }
+.walk-card > span:first-child { font-size: 20px; }
+.walk-card-go { margin-left: auto; color: var(--accent); font: var(--fs-small); font-weight: 700; white-space: nowrap; }
