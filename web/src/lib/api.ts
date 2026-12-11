@@ -119,6 +119,12 @@ export function fetchArrivals(stationId: string, maxAgeMs = 15_000): Promise<Sta
   }
 }
 
+/** 장소 이름 검색 결과 (/api/places, ADR-053) */
+export interface PlaceResult { name: string; category: string | null; address: string | null; lat: number; lng: number }
+export function searchPlaces(query: string): Promise<PlaceResult[]> {
+  return getJson<PlaceResult[]>("/places", { query });
+}
+
 export function geocode(query: string): Promise<GeocodeResult[]> {
   return getJson<GeocodeResult[]>("/geocode", { query });
 }

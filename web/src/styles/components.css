@@ -169,7 +169,8 @@ button.card:hover { background: var(--surface-2); }
 .suggest .sg-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .suggest small { grid-column: 2; color: var(--text-2); font: var(--fs-small); }
 .kind { align-self: center; font: var(--fs-caption); padding: 1px 6px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); }
-.kind-point { background: var(--accent-weak); color: var(--accent); }
+.kind-address { background: var(--accent-weak); color: var(--accent); }
+.kind-place { background: #fef0c7; color: #93370d; } /* 장소 (ADR-053) */
 
 /* ---- 결과 카드 ---- */
 .option-list { display: grid; gap: var(--sp-3); }

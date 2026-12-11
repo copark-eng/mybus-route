@@ -5,6 +5,7 @@
  *   GET /api/arrivals?stationId=206000004      경기도 버스도착정보 (30초 캐시, ADR-015·040)
  *   GET /api/geocode?query=성남시 분당구 ...      카카오 로컬 주소 검색 (ADR-013, ADR-044)
  *   GET /api/reverse-geocode?lng=127.1&lat=37.3  카카오 로컬 좌표→주소 → {address}
+ *   GET /api/places?query=현대백화점 판교           카카오 로컬 장소(키워드) 검색 (ADR-053)
  *   GET /api/weather?lat=37.38&lng=127.12        기상청 단기예보 요약 (10분 캐시, 실패 60초, ADR-024)
  *   GET /api/bus-locations?routeId=241222005     노선의 운행 중 버스 위치 (20초 캐시, ADR-028)
  *   GET /api/walk?sx=&sy=&ex=&ey=[&nocache=1]     카카오 도보 경로 (하루 캐시, 하루 약 900건 제한, ADR-047)
@@ -39,6 +40,9 @@ const dailyLimitResponse = () =>
 const ARRIVAL_URL ="https://apis.data.go.kr/6410000/busarrivalservice/v2/getBusArrivalListv2";
 const GEOCODE_URL = "https://dapi.kakao.com/v2/local/search/address.json";
 const REVERSE_GEOCODE_URL = "https://dapi.kakao.com/v2/local/geo/coord2address.json";
+const KEYWORD_URL = "https://dapi.kakao.com/v2/local/search/keyword.json";
+/** 장소 검색 결과를 가깝게 줄 기준점 (성남시청, 기본 위치와 같다) */
+const PLACE_BIAS = { x: "127.1267", y: "37.4200" };
 /** 도착정보 공유 캐시 (ADR-040: 20 → 30초). 캐시 나이는 X-Data-Age 로 알려 화면이 남은 시간을 맞춘다 */
 const ARRIVAL_TTL_SEC = 30;
 
@@ -62,6 +66,8 @@ async function route(url: URL, env: Env, ctx: ExecutionContext): Promise<Respons
         return await geocode(url, env);
       case "/api/reverse-geocode":
         return await reverseGeocode(url, env);
+      case "/api/places":
+        return await places(url, env);
       case "/api/weather":
         return await weather(url, env.BUS_API_KEY, ctx);
       case "/api/bus-locations":
@@ -193,6 +199,42 @@ async function geocode(url: URL, env: Env): Promise<Response> {
       lat: Number(d.y),
     })),
   );
+}
+
+/**
+ * 장소 이름 검색 (ADR-053): 상호·건물·시설 이름 → 이름·분류·주소·좌표 최대 5개.
+ * 정확도 순으로 받되, 기준점(성남시청)을 주어 같은 이름이면 가까운 곳이 먼저 오게 한다. 검색어는 저장·기록하지 않는다.
+ */
+async function places(url: URL, env: Env): Promise<Response> {
+  const query = (url.searchParams.get("query") ?? "").trim();
+  if (query.length < 2) return json({ error: "query 는 2글자 이상" }, 400);
+  if (query.length > 50) return json({ error: "query 는 50글자 이하" }, 400);
+  const upstream = new URL(KEYWORD_URL);
+  upstream.searchParams.set("query", query);
+  upstream.searchParams.set("size", "5");
+  upstream.searchParams.set("x", PLACE_BIAS.x);
+  upstream.searchParams.set("y", PLACE_BIAS.y);
+  const res = await fetch(upstream, { headers: kakaoHeaders(env), signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
+  if (!res.ok) return json({ error: `places ${res.status}`, detail: await upstreamDetail(res) }, 502);
+  const body = (await res.json()) as any;
+  return json(
+    toList(body?.documents)
+      .map((d) => ({
+        name: str(d.place_name),
+        // "가정,생활 > 백화점 > 현대백화점" → "백화점" (마지막 바로 앞 분류가 가장 알아보기 쉽다)
+        category: shortCategory(d.category_name),
+        address: str(d.road_address_name) ?? str(d.address_name),
+        lng: Number(d.x),
+        lat: Number(d.y),
+      }))
+      .filter((p) => p.name && Number.isFinite(p.lat) && Number.isFinite(p.lng)),
+  );
+}
+
+export function shortCategory(v: unknown): string | null {
+  const parts = String(v ?? "").split(">").map((x) => x.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  return parts.length >= 2 ? parts[parts.length - 2] : parts[0];
 }
 
 async function reverseGeocode(url: URL, env: Env): Promise<Response> {

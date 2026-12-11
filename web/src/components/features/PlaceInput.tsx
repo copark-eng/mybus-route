@@ -1,16 +1,20 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useDb } from "../../context";
-import { geocode } from "../../lib/api";
+import { geocode, searchPlaces } from "../../lib/api";
 import { type Place, directionHint, looksLikeAddress, searchStations, stationPlace } from "../../lib/places";
 import { debounce } from "../../lib/util";
 
 export interface PlaceInputHandle { focus(): void }
 
-interface Suggest { place: Place; hint: string }
+/** tag: 목록 왼쪽 표시 (정류장 / 주소 / 장소, ADR-053) */
+interface Suggest { place: Place; hint: string; tag: "station" | "address" | "place" }
+const TAG_TEXT = { station: "정류장", address: "주소", place: "장소" } as const;
+const noGyeonggi = (s: string) => s.replace(/^경기(도)?\s+/, ""); /* 카카오는 "경기", 네이버는 "경기도" */
 
 /**
  * 출발·도착 입력 (FR-1.2~1.4). combobox 패턴.
- * 정류장 7개(이름·번호·초성) + 주소처럼 보이면 300ms 뒤 Geocoding 주소 4개.
+ * 정류장 7개(이름·번호·초성) + 300ms 뒤 주소처럼 보이면 주소 4개, 아니면 장소 이름 4개(ADR-053).
+ * 숫자만 입력하면(정류장 번호) 주소·장소 검색을 하지 않는다 (ADR-035).
  */
 export const PlaceInput = forwardRef<PlaceInputHandle, {
   role: "from" | "to";
@@ -56,15 +60,26 @@ export const PlaceInput = forwardRef<PlaceInputHandle, {
 
   const lookup = useMemo(
     () =>
-      debounce(async (q: string, base: Suggest[]) => {
-        const found = await geocode(q).catch(() => []);
+      debounce(async (q: string, base: Suggest[], mode: "address" | "place") => {
+        let more: Suggest[];
+        if (mode === "address") {
+          const found = await geocode(q).catch(() => []);
+          more = found.slice(0, 4).map<Suggest>((a) => ({
+            place: { kind: "point", label: noGyeonggi(a.roadAddress ?? a.jibunAddress ?? q), lat: a.lat, lng: a.lng },
+            hint: "",
+            tag: "address",
+          }));
+        } else {
+          const found = await searchPlaces(q).catch(() => []);
+          more = found.slice(0, 4).map<Suggest>((p) => ({
+            place: { kind: "point", label: p.name, lat: p.lat, lng: p.lng },
+            hint: [p.category, p.address ? noGyeonggi(p.address) : null].filter(Boolean).join(" · "),
+            tag: "place",
+          }));
+        }
         if (latestQuery.current !== q) return;
-        const addr = found.slice(0, 4).map<Suggest>((a) => ({
-          place: { kind: "point", label: (a.roadAddress ?? a.jibunAddress ?? q).replace(/^경기(도)?\s+/, "") /* 카카오는 "경기", 네이버는 "경기도" */, lat: a.lat, lng: a.lng },
-          hint: "",
-        }));
-        setItems([...base, ...addr]);
-        setOpen(base.length + addr.length > 0);
+        setItems([...base, ...more]);
+        setOpen(base.length + more.length > 0);
       }, 300),
     [],
   );
@@ -76,10 +91,10 @@ export const PlaceInput = forwardRef<PlaceInputHandle, {
     setActive(-1);
     if (q.length < 1) { setItems([]); setOpen(false); return; }
     const stations = searchStations(db, q, 7);
-    const base = stations.map((s) => ({ place: stationPlace(s), hint: directionHint(db, s) }));
+    const base = stations.map<Suggest>((s) => ({ place: stationPlace(s), hint: directionHint(db, s), tag: "station" }));
     setItems(base);
     setOpen(base.length > 0);
-    if (q.length >= 2 && looksLikeAddress(q)) lookup(q, base);
+    if (q.length >= 2 && !/^\d+$/.test(q)) lookup(q, base, looksLikeAddress(q) ? "address" : "place");
   };
 
   const pick = (s: Suggest) => {
@@ -170,7 +185,7 @@ export const PlaceInput = forwardRef<PlaceInputHandle, {
             onMouseDown={(e) => { e.preventDefault(); pick(s); }}
             onMouseEnter={() => setActive(i)}
           >
-            <span className={`kind kind-${s.place.kind}`}>{s.place.kind === "station" ? "정류장" : "주소"}</span>
+            <span className={`kind kind-${s.tag}`}>{TAG_TEXT[s.tag]}</span>
             <span className="sg-main">{s.place.label}</span>
             {s.hint && <small>{s.hint}</small>}
           </li>
